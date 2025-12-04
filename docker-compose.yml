@@ -1,0 +1,89 @@
+version: '3.8'
+
+services:
+  # Base de datos PostgreSQL
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: root
+      POSTGRES_DB: sucursales
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    networks:
+      - sucursales-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Módulo de Sucursales (branch-module)
+  branch-module:
+    build:
+      context: ../branch-module-hexagonal-spring
+      dockerfile: Dockerfile
+    container_name: branch-module
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/sucursales
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=root
+      - DOCKER_HOST=tcp://host.docker.internal:2375
+      - DOCKER_NETWORK_NAME=sucursales-net
+      - DOCKER_INVENTORY_IMAGE=inventory-service:latest
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - sucursales-net
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # Módulo de Chatbot
+  chatbot-module:
+    build:
+      context: ../chatbot-spring-boot
+      dockerfile: Dockerfile
+    container_name: chatbot-module
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/chatbot
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=root
+      - BRANCH_MODULE_URL=http://branch-module:8080
+      - SERVER_PORT=8081
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      branch-module:
+        condition: service_started
+    networks:
+      - sucursales-net
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: nginx-proxy
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - branch-module
+      - chatbot-module
+    networks:
+      - sucursales-net
+
+networks:
+  sucursales-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
