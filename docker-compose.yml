@@ -29,7 +29,7 @@ services:
       dockerfile: Dockerfile
     container_name: branch-module
     environment:
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/sucursales
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-db:5432/sucursales
       - SPRING_DATASOURCE_USERNAME=postgres
       - SPRING_DATASOURCE_PASSWORD=root
       - DOCKER_HOST=tcp://host.docker.internal:2375
@@ -52,7 +52,7 @@ services:
       dockerfile: Dockerfile
     container_name: chatbot-module
     environment:
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/chatbot
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-db:5432/chatbot
       - SPRING_DATASOURCE_USERNAME=postgres
       - SPRING_DATASOURCE_PASSWORD=root
       - BRANCH_MODULE_URL=http://branch-module:8080
@@ -83,7 +83,8 @@ services:
 
 networks:
   sucursales-net:
-    driver: bridge
+    external: true
+    name: sucursales-net
 
 volumes:
   postgres_data:

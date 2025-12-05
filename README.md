@@ -88,6 +88,15 @@ docker-compose down -v
 | `/api/auth/*` | branch-module | Autenticación |
 | `/health` | nginx | Health check |
 
+## 📦 Contenedores de Inventario Dinámicos
+
+Cuando se crea una sucursal, se genera automáticamente un contenedor de inventario:
+- **Nombre**: `inv-<slug>` (ej: `inv-sucursal-centro`)
+- **Puerto**: Asignado dinámicamente desde 9000+
+- **Red**: Conectado a `sucursales-net`
+
+El frontend obtiene el puerto de inventario desde el campo `inventoryPort` del response de `/api/branches`.
+
 ## 🧪 Probar la configuración
 
 ```powershell
